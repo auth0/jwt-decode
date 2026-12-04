@@ -21,14 +21,14 @@ name: Scorecard analysis
 
 on:
   push:
-    branches: ['main']
+    branches: ["main"]
   pull_request:
-    branches: ['main']   # EXPERIMENTAL per OSSF: smoke test only, not an authoritative result
-  workflow_dispatch: {}              # EXPERIMENTAL per OSSF: manual re-run, available only after merge (default-branch copy)
+    branches: ["main"] # EXPERIMENTAL per OSSF: smoke test only, not an authoritative result
+  workflow_dispatch: {} # EXPERIMENTAL per OSSF: manual re-run, available only after merge (default-branch copy)
   schedule:
-    - cron: '30 1 * * 6'   # weekly, Saturday 01:30 UTC
+    - cron: "30 1 * * 6" # weekly, Saturday 01:30 UTC
 
-permissions: read-all   # default: restrict everything; the job overrides what it needs
+permissions: read-all # default: restrict everything; the job overrides what it needs
 
 jobs:
   analysis:
@@ -38,16 +38,15 @@ jobs:
     # experimental smoke test (see the header). Keep publish_results: false on those
     # events — publishing requires a push/schedule event and id-token: write.
     permissions:
-      security-events: write   # upload SARIF to the Security tab / Code Scanning dashboard
-      # id-token: write           # OIDC token for Scorecard's public API publishing (publish_results: true)
-                                # Uncomment this line only when you set publish_results: true
-      contents: read            # checkout the repository
+      security-events: write # upload SARIF to the Security tab / Code Scanning dashboard
+      # id-token: write # OIDC token for Scorecard's public API publishing. Uncomment only when you set publish_results: true
+      contents: read # checkout the repository
 
     steps:
       - name: Checkout code
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          persist-credentials: false   # required by Scorecard — do not remove
+          persist-credentials: false # required by Scorecard — do not remove
 
       - name: Run analysis
         uses: ossf/scorecard-action@4eaacf0543bb3f2c246792bd56e8cdeffafb205a # v2.4.3
