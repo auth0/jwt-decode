@@ -12,8 +12,9 @@ name: SCA Scan
 on:
   push:
     branches: ["main"]
-  pull_request:
-    branches: ["main"]
+  schedule:
+    - cron: "30 1 * * 6" # weekly, Saturday 01:30 UTC
+  workflow_dispatch: {}
 
 permissions:
   contents: read
