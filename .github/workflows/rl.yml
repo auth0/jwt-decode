@@ -2,9 +2,7 @@ name: RL Scan
 run-name: rl-scan
 
 # Reusable malware-scan workflow — call this from your release or CI pipeline via
-# workflow_call. The trigger lives in the calling workflow; the build steps are
-# defined here as a placeholder that you replace with your own toolchain setup,
-# compilation, and packaging steps before merging.
+# workflow_call. Called from release.yml, which gates npm publish on this scan.
 #
 # Caller pattern (minimal):
 #   jobs:
@@ -64,6 +62,9 @@ on:
       PRODSEC_PYTHON_TOOLS_REPO:
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   # ── Malware scan via ReversingLabs composite action ─────────────────────────
   rl-scan:
@@ -71,22 +72,31 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write   # required for AWS OIDC federation (PRODSEC_TOOLS_ARN)
+      id-token: write # required for AWS OIDC federation (PRODSEC_TOOLS_ARN)
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
 
-      # ── Build the artifact ────────────────────────────────────────────────────
-      # Replace this placeholder with ALL steps required to produce the artifact,
-      # including: runtime/toolchain setup (e.g. actions/setup-node, setup-go,
-      # setup-dotnet), dependency installation, compilation, and packaging (e.g.
-      # tar, zip, docker save). The final step must place the artifact at the
-      # path passed as inputs.artifact-path. The rl-scan action uses [ -f ] to
-      # verify the file exists — a missing or incorrect path fails the job.
-      - name: Build artifact   # TODO: replace with your toolchain setup + build + package steps
-        run: |
-          echo "TODO: replace this step with your build commands"
-          echo "      The built file must be at: ${{ inputs.artifact-path }}"
+      - name: Setup Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 18
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build package
+        run: npm run build
+
+      # The package ships build/, so the npm tarball is the artifact.
+      # --ignore-scripts skips prepack (build ran above). tail -n 1 keeps only the
+      # tarball name in case any script output reaches stdout.
+      - name: Pack artifact
+        env:
+          ARTIFACT_PATH: ${{ inputs.artifact-path }}
+        run: mv "$(npm pack --ignore-scripts --silent | tail -n 1)" "$ARTIFACT_PATH"
 
       - name: Run RL malware scan
         id: rl-scan-conclusion
@@ -97,13 +107,13 @@ jobs:
           artifact-path: ${{ inputs.artifact-path }}
           version: ${{ inputs.version }}
           # ── Required secrets ────────────────────────────────────────────────
-          RLSECURE_LICENSE:          ${{ secrets.RLSECURE_LICENSE }}
-          RLSECURE_SITE_KEY:         ${{ secrets.RLSECURE_SITE_KEY }}
-          SIGNAL_HANDLER_TOKEN:      ${{ secrets.SIGNAL_HANDLER_TOKEN }}
-          SIGNAL_HANDLER_DOMAIN:     ${{ secrets.SIGNAL_HANDLER_DOMAIN }}
-          PRODSEC_TOOLS_ARN:         ${{ secrets.PRODSEC_TOOLS_ARN }}
-          PRODSEC_TOOLS_USER:        ${{ secrets.PRODSEC_TOOLS_USER }}
-          PRODSEC_TOOLS_TOKEN:       ${{ secrets.PRODSEC_TOOLS_TOKEN }}
+          RLSECURE_LICENSE: ${{ secrets.RLSECURE_LICENSE }}
+          RLSECURE_SITE_KEY: ${{ secrets.RLSECURE_SITE_KEY }}
+          SIGNAL_HANDLER_TOKEN: ${{ secrets.SIGNAL_HANDLER_TOKEN }}
+          SIGNAL_HANDLER_DOMAIN: ${{ secrets.SIGNAL_HANDLER_DOMAIN }}
+          PRODSEC_TOOLS_ARN: ${{ secrets.PRODSEC_TOOLS_ARN }}
+          PRODSEC_TOOLS_USER: ${{ secrets.PRODSEC_TOOLS_USER }}
+          PRODSEC_TOOLS_TOKEN: ${{ secrets.PRODSEC_TOOLS_TOKEN }}
           PRODSEC_PYTHON_TOOLS_REPO: ${{ secrets.PRODSEC_PYTHON_TOOLS_REPO }}
 
       - name: Gate on scan result
