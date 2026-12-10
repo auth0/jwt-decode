@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
 
       - id: get_version
-        uses: ./.github/actions/get-version
+        uses: auth0/sdk-actions/common/get-version@0a700ad53db5b362d58f547c7a73127e7ad85090 # v0.2.0
 
   rl-scan:
     needs: get-version
