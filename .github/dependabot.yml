@@ -8,3 +8,7 @@ updates:
     directory: /
     schedule:
       interval: daily
+    groups:
+      sdk-actions:
+        patterns:
+          - "auth0/sdk-actions*"
