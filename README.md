@@ -1,6 +1,6 @@
 ![Browser library that helps decoding JWT tokens which are Base64Url encoded](https://cdn.auth0.com/website/sdks/banners/jwt-decode-banner.png)
 
-**IMPORTANT:** This library doesn't validate the token, any well-formed JWT can be decoded. You should validate the token in your server-side logic by using something like [express-jwt](https://github.com/auth0/express-jwt), [koa-jwt](https://github.com/stiang/koa-jwt), [Microsoft.AspNetCore.Authentication.JwtBearer](https://www.nuget.org/packages/Microsoft.AspNetCore.Authentication.JwtBearer), etc.
+**IMPORTANT:** This library does not verify signatures or validate claims, even in strict mode. You should validate the token in your server-side logic by using something like [express-jwt](https://github.com/auth0/express-jwt), [koa-jwt](https://github.com/stiang/koa-jwt), [Microsoft.AspNetCore.Authentication.JwtBearer](https://www.nuget.org/packages/Microsoft.AspNetCore.Authentication.JwtBearer), etc.
 
 ![Release](https://img.shields.io/npm/v/jwt-decode)
 ![Downloads](https://img.shields.io/npm/dw/jwt-decode)
@@ -26,7 +26,8 @@ Run `npm install jwt-decode` or `yarn add jwt-decode` to install the library.
 ```js
 import { jwtDecode } from "jwt-decode";
 
-const token = "eyJ0eXAiO.../// jwt token";
+const token =
+  "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJmb28iOiJiYXIiLCJleHAiOjEzOTMyODY4OTMsImlhdCI6MTM5MzI2ODg5M30.4-iaDojEVl0pJQMjrbM1EzUIfAZgsbK_kgnVyVxFSVo";
 const decoded = jwtDecode(token);
 
 console.log(decoded);
@@ -70,21 +71,24 @@ import { decode } from "base-64";
 global.atob = decode;
 ```
 
+## Strict mode
+
+By default, `jwtDecode` decodes only the requested part. Pass `strict: true` to check the entire input for the `header.payload.signature` format before decoding.
+
+```js
+const payload = jwtDecode(token, { strict: true });
+const header = jwtDecode(token, { header: true, strict: true });
+```
+
+Strict mode rejects `Bearer ` prefixes, whitespace, multiple tokens, and characters outside the unpadded Base64URL alphabet in any segment. The header and payload must be nonempty. The signature may be empty, but the final dot is required.
+
 ## Errors
 
-This library works with valid JSON web tokens. The basic format of these token is
-
-```
-[part1].[part2].[part3]
-```
-
-All parts are supposed to be valid base64 (url) encoded json.
-Depending on the `{ header: <option> }` option it will decode part 1 (only if header: true is specified) or part 2 (default)
-
-Not adhering to the format will result in a `InvalidTokenError` with one of the following messages:
+`jwtDecode` decodes the payload (part 2) by default or the header (part 1) with `{ header: true }`. Invalid input throws `InvalidTokenError` with one of the following messages.
 
 - `Invalid token specified: must be a string` => the token passed was not a string, this library only works on strings.
-- `Invalid token specified: missing part #` => this probably means you are missing a dot (`.`) in the token
+- `Invalid token specified: missing part #` => the requested part is missing.
+- `Invalid token specified: expected a single compact JWS` => strict mode is enabled and the input does not match the required `header.payload.signature` format.
 - `Invalid token specified: invalid base64 for part #` => the part could not be base64 decoded (the message should contain the error the base64 decoder gave)
 - `Invalid token specified: invalid json for part #` => the part was correctly base64 decoded, however, the decoded value was not valid JSON (the message should contain the error the JSON parser gave)
 
@@ -96,9 +100,9 @@ If needed, you can specify what the expected return type should be by passing a 
 You can extend both `JwtHeader` and `JwtPayload` to include non-standard claims or properties.
 
 ```typescript
-import { jwtDecode } from "jwt-decode";
+import { jwtDecode, type JwtPayload } from "jwt-decode";
 
-const token = "eyJhsw5c";
+const token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.";
 const decoded = jwtDecode<JwtPayload>(token); // Returns with the JwtPayload type
 ```
 
@@ -117,7 +121,7 @@ Copy the file `jwt-decode.js` from the root of the `build/esm` folder to your pr
 <script type="module">
   import { jwtDecode } from "/path/to/jwt-decode.js";
 
-  const token = "eyJhsw5c";
+  const token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.";
   const decoded = jwtDecode(token);
 </script>
 ```

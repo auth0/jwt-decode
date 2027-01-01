@@ -108,4 +108,45 @@ describe("jwt-decode", () => {
       jwtDecode(badToken);
     }).toThrow(/Invalid token specified: invalid json for part #2/);
   });
+
+  it("should check only the selected part by default or when strict is false", () => {
+    const prefixed = `Bearer ${token}`;
+    expect(jwtDecode(prefixed)).toEqual(jwtDecode(token));
+    expect(jwtDecode(prefixed, { strict: false })).toEqual(jwtDecode(token));
+    expect(jwtDecode(token.split(".")[0], { header: true })).toEqual(
+      jwtDecode(token, { header: true }),
+    );
+  });
+
+  it("should decode the payload and header of a compact JWS in strict mode", () => {
+    expect(jwtDecode(token, { strict: true })).toEqual(jwtDecode(token));
+    expect(jwtDecode(token, { strict: true, header: true })).toEqual(
+      jwtDecode(token, { header: true }),
+    );
+  });
+
+  it.each([
+    ["Bearer prefix", `Bearer ${token}`],
+    ["multiple tokens", `${token} ${token}`],
+    ["trailing newline", `${token}\n`],
+    ["extra segment", `${token}.extra`],
+    ["missing signature separator", "e30.e30"],
+    ["empty header", ".e30.sig"],
+    ["empty payload", "e30..sig"],
+    ["invalid header character", "e30+.e30.sig"],
+    ["invalid payload character", "e30.e30/.sig"],
+    ["padded signature", "e30.e30.c2ln="],
+  ])("should reject a token with %s in strict mode", (_, input) => {
+    for (const header of [false, true]) {
+      expect(() => jwtDecode(input, { header, strict: true })).toThrow(
+        new InvalidTokenError("Invalid token specified: expected a single compact JWS"),
+      );
+    }
+  });
+
+  it("should allow an empty signature", () => {
+    const unsigned = "eyJhbGciOiJub25lIn0.e30.";
+    expect(jwtDecode(unsigned, { strict: true })).toEqual({});
+    expect(jwtDecode(unsigned, { header: true, strict: true })).toEqual({ alg: "none" });
+  });
 });
