@@ -1,5 +1,7 @@
 export interface JwtDecodeOptions {
   header?: boolean;
+  /** Require a single compact JWS without verifying its signature. Defaults to false. */
+  strict?: boolean;
 }
 
 export interface JwtHeader {
@@ -70,6 +72,10 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
   }
 
   options ??= {};
+
+  if (options.strict === true && !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/.test(token)) {
+    throw new InvalidTokenError("Invalid token specified: expected a single compact JWS");
+  }
 
   const pos = options.header === true ? 0 : 1;
   const part = token.split(".")[pos];
